@@ -7,19 +7,56 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <div id="lock-screen" class="lock-screen" hidden>
+    <form id="setup-form" class="lock-card">
+      <h1>Set the owner PIN</h1>
+      <p>The owner can add cashiers and reset a forgotten PIN. Choose 4 to 8 digits.</p>
+      <label for="setup-name">Your name</label>
+      <input id="setup-name" type="text" maxlength="40" autocomplete="name" required>
+      <label for="setup-pin">PIN</label>
+      <input id="setup-pin" type="password" inputmode="numeric" minlength="4" maxlength="8" autocomplete="new-password" required>
+      <button type="submit" class="btn btn-primary btn-block">Save PIN</button>
+      <div id="setup-msg"></div>
+    </form>
+    <form id="login-form" class="lock-card" hidden>
+      <h1>ShopLedger</h1>
+      <p>Enter your name and PIN. The name can be left blank when only the owner exists.</p>
+      <label for="login-name">Name</label>
+      <input id="login-name" type="text" maxlength="40" autocomplete="username">
+      <label for="login-pin">PIN</label>
+      <input id="login-pin" type="password" inputmode="numeric" minlength="4" maxlength="8" autocomplete="current-password" required>
+      <button type="submit" class="btn btn-primary btn-block">Unlock</button>
+      <div id="login-msg"></div>
+      <button type="button" class="btn btn-ghost btn-block" id="forgot-pin">Forgot PIN</button>
+    </form>
+    <form id="recover-form" class="lock-card" hidden>
+      <h1>Reset the owner PIN</h1>
+      <p>Enter the recovery code from setup. This sets a new owner PIN and signs every session out.</p>
+      <label for="recover-name">Owner name</label>
+      <input id="recover-name" type="text" maxlength="40" autocomplete="username">
+      <label for="recover-code">Recovery code</label>
+      <input id="recover-code" required maxlength="16" autocapitalize="characters" spellcheck="false">
+      <label for="recover-pin">New PIN</label>
+      <input id="recover-pin" type="password" inputmode="numeric" minlength="4" maxlength="8" autocomplete="new-password" required>
+      <button type="submit" class="btn btn-primary btn-block">Reset PIN</button>
+      <button type="button" class="btn btn-ghost btn-block" id="recover-back">Back to sign in</button>
+      <div id="recover-msg"></div>
+    </form>
+  </div>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <div class="brand-logo">SL</div>
         <div>
           <div class="brand-title">
-            ShopLedger <span class="version-pill">v0.8.4</span>
+            ShopLedger <span class="version-pill">v0.12.0</span>
           </div>
           <div class="brand-sub" id="shop-subtitle">Corner Shop Kirana &amp; Wholesale &middot; Sadashiv Peth, Pune</div>
         </div>
       </div>
       <div class="topbar-meta">
         <span class="meta-chip" id="shop-gstin">GSTIN: 27AAAAA0000A1Z5</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="logout-btn">Lock counter</button>
         <button class="alert-chip" id="recon-alert-btn" title="View Accountant Invoice Reconciliation">
           <span class="dot"></span>
           <span id="recon-alert-text">Checking GST Reconciliation...</span>
@@ -34,7 +71,7 @@
       <div class="kpi-card">
         <div class="kpi-label">Gross Order Revenue</div>
         <div class="kpi-value" id="kpi-revenue">₹0.00</div>
-        <div class="kpi-foot" id="kpi-tax">GST Collected: ₹0.00 &middot; Discounts: ₹0.00</div>
+        <div class="kpi-foot" id="kpi-tax">Completed ₹0.00 · Pending ₹0.00</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Orders Desk</div>
@@ -67,6 +104,8 @@
       <a href="#audit" id="tab-audit" class="tab-link">
         Inventory &amp; GST Audit <span class="tab-badge warn" id="badge-audit">!</span>
       </a>
+      <a href="#purchases" id="tab-purchases" class="tab-link">Purchases</a>
+      <a href="#shop" id="tab-shop" class="tab-link">Shop</a>
     </nav>
 
     <!-- TAB 1: NEW ORDER (POS) -->
@@ -80,7 +119,8 @@
               <p class="panel-desc">Select quantities to add items to the current bill. GST is calculated per HSN slab.</p>
             </div>
             <div class="search-box">
-              <input type="text" id="pos-search" placeholder="Search item, SKU, or HSN...">
+              <input type="text" id="barcode-entry" placeholder="Scan barcode, then Enter" autocomplete="off">
+              <input type="text" id="pos-search" placeholder="Search item, SKU, HSN, or barcode...">
             </div>
           </div>
 
@@ -124,6 +164,7 @@
               <select id="customer-select">
                 <option value="">-- Walk-in / Custom Name --</option>
               </select>
+              <div id="credit-hint" class="field-hint"></div>
             </div>
 
             <div class="form-group" id="walkin-name-group">
@@ -236,6 +277,7 @@
         </div>
 
         <div id="orders-action-msg"></div>
+        <div id="print-queue" class="filter-bar"></div>
 
         <div class="table-wrap">
           <table id="orders" class="data-table">
@@ -296,12 +338,49 @@
         <aside class="panel">
           <div class="panel-header">
             <div>
-              <h2 class="panel-title">Record Khata Settlement</h2>
-              <p class="panel-desc">Log a customer payment received via Cash, UPI, or NEFT</p>
+              <h2 class="panel-title">Khata Desk</h2>
+              <p class="panel-desc">Open an account, then record cash, UPI, or NEFT received against it</p>
             </div>
           </div>
 
-          <div class="drawer-body">
+          <form id="customer-form" class="drawer-body form-block">
+            <h3 class="sub-heading">Open an account</h3>
+            <div class="form-group">
+              <label for="new-customer-name">Name</label>
+              <input id="new-customer-name" name="name" type="text" maxlength="80" autocomplete="name" required>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="new-customer-phone">Phone</label>
+                <input id="new-customer-phone" name="phone" type="tel" maxlength="20" autocomplete="tel">
+              </div>
+              <div class="form-group">
+                <label for="new-customer-type">Type</label>
+                <select id="new-customer-type" name="type">
+                  <option value="Retail">Retail</option>
+                  <option value="Wholesale">Wholesale</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="new-customer-gstin">GSTIN (wholesale)</label>
+              <input id="new-customer-gstin" name="gstin" type="text" maxlength="15" autocapitalize="characters" spellcheck="false">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="new-customer-limit">Credit limit (₹)</label>
+                <input id="new-customer-limit" name="creditLimit" type="number" min="0" step="1" inputmode="decimal" placeholder="5000">
+              </div>
+              <div class="form-group">
+                <label for="new-customer-opening">Opening due (₹)</label>
+                <input id="new-customer-opening" name="openingBalance" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-secondary btn-block">Save Customer</button>
+          </form>
+
+          <form id="settle-form" class="drawer-body form-block">
+            <h3 class="sub-heading">Record a receipt</h3>
             <div class="form-group">
               <label for="settle-customer">Customer Account</label>
               <select id="settle-customer"></select>
@@ -309,7 +388,7 @@
             <div class="form-row">
               <div class="form-group">
                 <label for="settle-amount">Amount Received (₹)</label>
-                <input type="number" id="settle-amount" min="1" step="0.01" placeholder="e.g. 500">
+                <input type="number" id="settle-amount" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g. 500" required>
               </div>
               <div class="form-group">
                 <label for="settle-mode">Payment Channel</label>
@@ -324,7 +403,7 @@
               <label for="settle-note">Reference / Note</label>
               <input type="text" id="settle-note" placeholder="e.g. Part payment against Feb bills">
             </div>
-            <button type="button" class="btn btn-primary btn-block" id="btn-record-settlement">
+            <button type="submit" class="btn btn-primary btn-block" id="btn-record-settlement">
               Record Payment Settlement
             </button>
 
@@ -332,7 +411,7 @@
 
             <h3 class="sub-heading">Recent Settlement Receipts</h3>
             <div id="settlements-list" class="settlements-feed"></div>
-          </div>
+          </form>
         </aside>
       </div>
     </section>
@@ -347,6 +426,9 @@
           </div>
           <div id="recon-summary-pill" class="status-pill cancelled">Checking...</div>
         </div>
+        <p id="gst-summary" class="panel-desc" style="padding:0 20px 12px"></p>
+        <p style="padding:0 20px 12px"><a id="gstr-link" href="/api/reports/gstr1.csv">Download outward supply CSV</a> · <a href="/api/reports/gstr1.json">Download GSTR-1 JSON for the GST offline tool</a></p>
+        <p class="panel-desc" style="padding:0 20px 12px">The JSON file is prepared for the GST offline tool. ShopLedger does not sign in to the GST portal. A sample GSTIN cannot be filed.</p>
 
         <div class="table-wrap">
           <table id="recon-table" class="data-table">
@@ -376,9 +458,73 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Warehouse Stock &amp; Wholesale Reservation Matrix</h2>
-            <p class="panel-desc">Physical stock on shelves versus units held in wholesale reservations and net sellable units.</p>
+            <p class="panel-desc">Receive goods, correct damage, or set aside units for a wholesale hold. Sellable stock is physical stock minus that hold.</p>
           </div>
         </div>
+
+        <form id="stock-form" class="filter-bar">
+          <div class="filter-item">
+            <label for="stock-product">Product</label>
+            <select id="stock-product" required></select>
+          </div>
+          <div class="filter-item">
+            <label for="stock-delta">Stock change</label>
+            <input id="stock-delta" type="number" step="1" inputmode="numeric" placeholder="+10 receive, −2 damage">
+          </div>
+          <div class="filter-item">
+            <label for="stock-reserved">Reserved hold</label>
+            <input id="stock-reserved" type="number" min="0" step="1" inputmode="numeric" placeholder="Leave blank to keep">
+          </div>
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary" id="btn-adjust-stock">Update Stock</button>
+          </div>
+        </form>
+        <div id="stock-msg"></div>
+
+        <details class="product-add">
+          <summary>Add a product</summary>
+          <form id="product-form" class="filter-bar">
+            <div class="filter-item">
+              <label for="new-sku">SKU</label>
+              <input id="new-sku" required maxlength="24" placeholder="GRN-005" autocapitalize="characters">
+            </div>
+            <div class="filter-item">
+              <label for="new-name">Name</label>
+              <input id="new-name" required maxlength="80">
+            </div>
+            <div class="filter-item">
+              <label for="new-category">Category</label>
+              <input id="new-category" required maxlength="40" placeholder="Staples &amp; Grains">
+            </div>
+            <div class="filter-item">
+              <label for="new-unit">Unit</label>
+              <input id="new-unit" maxlength="12" placeholder="pkt">
+            </div>
+            <div class="filter-item">
+              <label for="new-hsn">HSN</label>
+              <input id="new-hsn" required inputmode="numeric" maxlength="8" placeholder="1006">
+            </div>
+            <div class="filter-item">
+              <label for="new-barcode">Barcode</label>
+              <input id="new-barcode" maxlength="32" placeholder="Optional scan code">
+            </div>
+            <div class="filter-item">
+              <label for="new-price">Price (₹)</label>
+              <input id="new-price" required type="number" min="0.01" step="0.01" inputmode="decimal">
+            </div>
+            <div class="filter-item">
+              <label for="new-stock">Opening stock</label>
+              <input id="new-stock" type="number" min="0" step="1" value="0" inputmode="numeric">
+            </div>
+            <div class="filter-item">
+              <label for="new-reorder">Reorder at</label>
+              <input id="new-reorder" type="number" min="0" step="1" value="10" inputmode="numeric">
+            </div>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-secondary">Save Product</button>
+            </div>
+          </form>
+        </details>
 
         <div class="table-wrap">
           <table id="inventory-audit-table" class="data-table">
@@ -401,8 +547,188 @@
         </div>
       </div>
     </section>
+
+    <section id="view-purchases" class="tab-view" style="display:none">
+      <div class="khata-layout">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Supplier purchases</h2>
+              <p class="panel-desc">Goods received from a supplier go onto the shelf at the cost you paid.</p>
+            </div>
+          </div>
+          <div id="purchase-msg"></div>
+          <div class="table-wrap">
+            <table id="purchases-table" class="data-table">
+              <thead><tr><th>Receipt</th><th>Date</th><th>Supplier</th><th>Lines</th><th class="r">Cost</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <aside class="panel">
+          <form id="purchase-form" class="drawer-body">
+            <h3 class="sub-heading">Receive stock</h3>
+            <div class="form-group">
+              <label for="purchase-supplier">Supplier</label>
+              <input id="purchase-supplier" required maxlength="80" autocomplete="organization">
+            </div>
+            <div class="form-group">
+              <label for="purchase-product">Product</label>
+              <select id="purchase-product" required></select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="purchase-qty">Quantity</label>
+                <input id="purchase-qty" type="number" min="1" step="1" value="1" required>
+              </div>
+              <div class="form-group">
+                <label for="purchase-cost">Cost per unit (₹)</label>
+                <input id="purchase-cost" type="number" min="0" step="0.01" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="purchase-note">Note</label>
+              <input id="purchase-note" maxlength="200" placeholder="Invoice number from the supplier">
+            </div>
+            <button type="button" class="btn btn-ghost btn-block" id="add-purchase-line">Add line to this receipt</button>
+            <ul id="purchase-draft"></ul>
+            <button type="submit" class="btn btn-primary btn-block">Receive into stock</button>
+          </form>
+        </aside>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h2 class="panel-title">Supplier ledger and bank match</h2>
+        <p class="panel-desc">Pay a supplier, then paste a bank statement. A line matches when the amount agrees and the reference appears in the narration. Cash lines are left unmatched.</p>
+        <div id="payable-list"></div>
+        <form id="supplier-pay-form" class="drawer-body">
+          <div class="form-row">
+            <div class="form-group"><label for="pay-supplier">Supplier</label><select id="pay-supplier" required></select></div>
+            <div class="form-group"><label for="pay-amount">Amount (₹)</label><input id="pay-amount" type="number" min="0.01" step="0.01" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="pay-mode">Mode</label>
+              <select id="pay-mode"><option value="neft">NEFT</option><option value="upi">UPI</option><option value="cash">Cash</option></select>
+            </div>
+            <div class="form-group"><label for="pay-ref">Bank reference</label><input id="pay-ref" maxlength="40"></div>
+          </div>
+          <button type="submit" class="btn btn-secondary">Record supplier payment</button>
+        </form>
+        <form id="bank-form" class="drawer-body">
+          <label for="bank-csv">Statement CSV: date, amount, narration, reference</label>
+          <textarea id="bank-csv" rows="4" maxlength="20000" placeholder="02/03/2022,1500,NEFT SUPPLIER,UTR123"></textarea>
+          <button type="submit" class="btn btn-secondary">Import statement</button>
+          <button type="button" class="btn btn-primary" id="bank-match">Match to payments</button>
+          <div id="bank-msg"></div>
+          <div id="bank-lines"></div>
+        </form>
+      </div>
+    </section>
+
+    <section id="view-shop" class="tab-view" style="display:none">
+      <div id="gstin-banner" class="err" style="display:none;margin-bottom:16px"></div>
+      <div class="khata-layout">
+        <div class="panel">
+          <form id="shop-form" class="drawer-body">
+            <h2 class="panel-title">Shop details on the tax invoice</h2>
+            <p class="panel-desc">The sample GSTIN cannot be used on a real bill.</p>
+            <div class="form-group"><label for="shop-name">Legal name</label><input id="shop-name" required maxlength="80"></div>
+            <div class="form-group"><label for="shop-address">Address</label><input id="shop-address" required maxlength="160"></div>
+            <div class="form-row">
+              <div class="form-group"><label for="shop-phone">Phone</label><input id="shop-phone" maxlength="24"></div>
+              <div class="form-group"><label for="shop-state">State code</label><input id="shop-state" maxlength="32"></div>
+            </div>
+            <div class="form-group"><label for="shop-gstin">GSTIN</label><input id="shop-gstin" required maxlength="15" autocapitalize="characters" spellcheck="false"></div>
+            <button type="submit" class="btn btn-primary">Save shop details</button>
+            <div id="shop-msg"></div>
+          </form>
+          <form id="coupon-form" class="drawer-body">
+            <h3 class="sub-heading">Coupons</h3>
+            <div id="coupon-list"></div>
+            <div class="form-row">
+              <div class="form-group"><label for="coupon-code">Code</label><input id="coupon-code" required maxlength="16"></div>
+              <div class="form-group"><label for="coupon-type">Type</label>
+                <select id="coupon-type"><option value="percent">Percent</option><option value="flat">Flat rupees</option></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="coupon-value">Value</label><input id="coupon-value" type="number" min="0.01" step="0.01" required></div>
+              <div class="form-group"><label for="coupon-min">Minimum subtotal</label><input id="coupon-min" type="number" min="0" step="1" value="0"></div>
+            </div>
+            <div class="form-group"><label for="coupon-max">Maximum discount (blank = no cap)</label><input id="coupon-max" type="number" min="0" step="1"></div>
+            <div class="form-group"><label for="coupon-desc">Description</label><input id="coupon-desc" maxlength="140"></div>
+            <label><input id="coupon-active" type="checkbox" checked> Active</label>
+            <button type="submit" class="btn btn-secondary" style="margin-top:12px">Save coupon</button>
+          </form>
+          <form id="staff-form" class="drawer-body">
+            <h3 class="sub-heading">Staff</h3>
+            <div id="staff-list"></div>
+            <div class="form-row">
+              <div class="form-group"><label for="staff-name">Name</label><input id="staff-name" maxlength="40" required></div>
+              <div class="form-group"><label for="staff-role">Role</label>
+                <select id="staff-role"><option value="cashier">Cashier</option><option value="owner">Owner</option></select>
+              </div>
+            </div>
+            <div class="form-group"><label for="staff-pin">PIN</label><input id="staff-pin" type="password" inputmode="numeric" minlength="4" maxlength="8" required></div>
+            <button type="submit" class="btn btn-secondary">Add staff</button>
+            <div class="form-row" style="margin-top:12px">
+              <div class="form-group"><label for="reset-user">Reset PIN for</label><select id="reset-user"></select></div>
+              <div class="form-group"><label for="reset-pin">New PIN</label><input id="reset-pin" type="password" inputmode="numeric" minlength="4" maxlength="8"></div>
+            </div>
+            <button type="button" class="btn btn-ghost" id="reset-pin-btn">Reset PIN</button>
+            <button type="button" class="btn btn-ghost" id="issue-recovery" style="margin-top:8px">Create a new recovery code</button>
+          </form>
+        </div>
+        <aside class="panel">
+          <form id="drawer-form" class="drawer-body">
+            <h2 class="panel-title">Cash drawer close</h2>
+            <p class="panel-desc" id="drawer-summary">Count the notes in the till.</p>
+            <div class="form-group"><label for="drawer-counted">Counted cash (₹)</label><input id="drawer-counted" type="number" min="0" step="0.01" required></div>
+            <div class="form-group"><label for="drawer-upi">UPI amount seen in the bank (₹)</label><input id="drawer-upi" type="number" min="0" step="0.01" value="0"></div>
+            <div class="form-group"><label for="drawer-neft">NEFT amount seen in the bank (₹)</label><input id="drawer-neft" type="number" min="0" step="0.01" value="0"></div>
+            <div class="form-group"><label for="drawer-note">Note</label><input id="drawer-note" maxlength="200"></div>
+            <button type="submit" class="btn btn-primary btn-block">Close drawer</button>
+            <div id="drawer-msg"></div>
+          </form>
+        </aside>
+      </div>
+    </section>
   </main>
 
+  <dialog id="return-dialog">
+    <form method="dialog" id="return-form">
+      <h2>Return units</h2>
+      <div id="return-lines"></div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn btn-ghost" value="dismiss">Keep bill</button>
+        <button type="submit" class="btn btn-danger" value="confirm">Save return</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="edit-dialog">
+    <form method="dialog" id="edit-form">
+      <h2>Edit pending bill</h2>
+      <p>Set a quantity to zero to drop that line. Completed bills stay as they are and use Return.</p>
+      <div id="edit-lines"></div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn btn-ghost" value="dismiss">Keep bill</button>
+        <button type="submit" class="btn btn-primary" value="confirm">Save bill</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="cancel-dialog">
+    <form method="dialog">
+      <h2>Cancel this order?</h2>
+      <p id="cancel-dialog-text"></p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn btn-ghost" value="dismiss">Keep order</button>
+        <button type="submit" class="btn btn-danger" value="confirm">Cancel order</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="js/app.js"></script>
+  <script src="js/desk.js"></script>
 </body>
 </html>
