@@ -31,7 +31,7 @@
     </form>
     <form id="recover-form" class="lock-card" hidden>
       <h1>Reset the owner PIN</h1>
-      <p>Enter the recovery code from setup. This sets a new owner PIN and signs every session out.</p>
+      <p>Enter the recovery code from setup, or the one-time backup code. A backup works once and then expires.</p>
       <label for="recover-name">Owner name</label>
       <input id="recover-name" type="text" maxlength="40" autocomplete="username">
       <label for="recover-code">Recovery code</label>
@@ -49,7 +49,7 @@
         <div class="brand-logo">SL</div>
         <div>
           <div class="brand-title">
-            ShopLedger <span class="version-pill">v0.12.0</span>
+            ShopLedger <span class="version-pill">v0.13.0</span>
           </div>
           <div class="brand-sub" id="shop-subtitle">Corner Shop Kirana &amp; Wholesale &middot; Sadashiv Peth, Pune</div>
         </div>
@@ -540,6 +540,7 @@
                 <th class="r">Reserved Hold</th>
                 <th class="r">Net Sellable</th>
                 <th>Stock Health</th>
+                <th>Labels</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -638,6 +639,7 @@
               <div class="form-group"><label for="shop-state">State code</label><input id="shop-state" maxlength="32"></div>
             </div>
             <div class="form-group"><label for="shop-gstin">GSTIN</label><input id="shop-gstin" required maxlength="15" autocapitalize="characters" spellcheck="false"></div>
+            <div class="form-group"><label for="shop-logo">Logo for the tax invoice (JPEG or PNG, under 150 KB)</label><input id="shop-logo" type="file" accept="image/jpeg,image/png"></div>
             <button type="submit" class="btn btn-primary">Save shop details</button>
             <div id="shop-msg"></div>
           </form>
@@ -676,6 +678,7 @@
             </div>
             <button type="button" class="btn btn-ghost" id="reset-pin-btn">Reset PIN</button>
             <button type="button" class="btn btn-ghost" id="issue-recovery" style="margin-top:8px">Create a new recovery code</button>
+            <button type="button" class="btn btn-ghost" id="print-backup" style="margin-top:8px">Print a one-time backup</button>
           </form>
         </div>
         <aside class="panel">

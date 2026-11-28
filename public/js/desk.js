@@ -160,8 +160,13 @@ window.loadPurchases = function () {
     document.getElementById('pay-supplier').innerHTML = options;
     var lines = '';
     (data.bankLines || []).slice(0, 12).forEach(function (line) {
-      var state = line.matchedId ? 'matched ' + esc(line.matchedKind) + ' #' + esc(line.matchedId) : 'unmatched';
-      lines += '<div class="prod-cat">' + esc(line.date) + ' ' + money(line.amount) + ' ' + esc(line.narration) + ' · ' + state + '</div>';
+      lines += '<div class="prod-cat">' + esc(line.date) + ' ' + money(line.amount) + ' ' + esc(line.narration) +
+        ' · applied ' + money(line.applied) + ' · left ' + money(line.remaining) + '</div>';
+    });
+    (data.receipts || []).forEach(function (receipt) {
+      if (!receipt.remaining && receipt.remaining !== 0) return;
+      lines += '<div class="prod-cat">Khata ' + esc(receipt.customerName) + ' ' + money(receipt.amount) +
+        ' · banked ' + money(receipt.banked) + ' · left ' + money(receipt.remaining) + '</div>';
     });
     document.getElementById('bank-lines').innerHTML = lines;
   });
@@ -398,6 +403,53 @@ document.getElementById('bank-match').onclick = function () {
       msg.className = 'err';
       msg.textContent = (res && res.error) || 'Could not match the statement';
     }
+  });
+};
+
+document.getElementById('shop-logo').onchange = function () {
+  var file = this.files && this.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    var text = String(reader.result || '');
+    var comma = text.indexOf(',');
+    window.apiPost('/api/shop/logo', {
+      mime: file.type,
+      dataBase64: comma === -1 ? text : text.slice(comma + 1)
+    }, function (status, res) {
+      var msg = document.getElementById('shop-msg');
+      if (status === 200) {
+        msg.className = 'ok';
+        msg.textContent = 'Logo saved. New tax invoices and credit notes use it.';
+      } else {
+        msg.className = 'err';
+        msg.textContent = (res && res.error) || 'Could not save the logo';
+      }
+    });
+  };
+  reader.readAsDataURL(file);
+};
+
+document.getElementById('print-backup').onclick = function () {
+  window.apiPost('/api/auth/backup', {}, function (status, res) {
+    var msg = document.getElementById('shop-msg');
+    if (status !== 200) {
+      msg.className = 'err';
+      msg.textContent = (res && res.error) || 'Could not create a backup code';
+      return;
+    }
+    var sheet = window.open('', 'backup', 'width=480,height=640');
+    if (!sheet) {
+      msg.className = 'ok';
+      msg.textContent = 'Backup code, shown once: ' + res.code + '. It expires ' + res.expiresAt + '.';
+      return;
+    }
+    sheet.document.write('<!DOCTYPE html><html><body style="font-family:sans-serif;padding:24px"><h1>ShopLedger owner backup</h1><p>This code resets the owner PIN once. After it is used, or after 30 days, it will not work.</p><p style="font-size:28px;letter-spacing:2px">' + res.code + '</p><p>Expires ' + res.expiresAt + '</p></body></html>');
+    sheet.document.close();
+    sheet.focus();
+    sheet.print();
+    msg.className = 'ok';
+    msg.textContent = 'Backup sent to print. It works once.';
   });
 };
 

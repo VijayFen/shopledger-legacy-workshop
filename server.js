@@ -18,6 +18,8 @@ var authRoutes = require('./routes/auth');
 var deskRoutes = require('./routes/desk');
 
 var app = express();
+// A 150,000-byte logo expands to 200,000 bytes in base64.
+app.post('/api/shop/logo', bodyParser.json({ limit: '210kb' }));
 app.use(bodyParser.json({ limit: '64kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 

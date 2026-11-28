@@ -28,6 +28,7 @@ test('sqlite keeps the ledger and a separate audit history', function () {
   assert.equal(again.orders[0].items[0].sku, 'SQL');
   var report = store.storageReport();
   assert.equal(report.engine, 'sqlite');
+  assert.equal(report.columnar, true);
   assert.equal(report.products, 1);
   assert.equal(report.orderItems, 1);
   var history = store.auditHistory(10);

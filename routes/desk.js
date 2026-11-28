@@ -80,12 +80,24 @@ router.post('/drawer/close', function (req, res, next) {
 });
 
 router.get('/payables', function (req, res) {
-  var db = store.read();
-  res.json({
-    suppliers: payables.summary(db),
-    payments: db.supplierPayments || [],
-    bankLines: db.bankLines || []
-  });
+  res.json(payables.view(store.read()));
+});
+
+router.post('/shop/logo', function (req, res, next) {
+  try {
+    var saved = store.commit(function (db) {
+      auth.requireOwner(db, req);
+      var images = require('../lib/images');
+      var body = req.body || {};
+      var prepared = images.prepare(body.dataBase64, body.mime);
+      if (!prepared.ok) throw expose(400, prepared.error);
+      if (!db.shop) db.shop = {};
+      db.shop.logoBase64 = prepared.base64;
+      db.shop.logoMime = prepared.mime;
+      return { hasLogo: true };
+    });
+    res.json(saved);
+  } catch (err) { next(err); }
 });
 
 router.post('/supplier-payments', function (req, res, next) {

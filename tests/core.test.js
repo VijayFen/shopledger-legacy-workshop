@@ -416,6 +416,86 @@ test('supplier payments match a bank line and a sample GSTIN cannot be filed', a
   }
 });
 
+test('a one-time backup resets the owner PIN once and then expires', async function () {
+  reseed();
+  var server = await listen();
+  try {
+    await signIn(server);
+    var issued = await request(server, 'POST', '/api/auth/backup', {});
+    assert.equal(issued.status, 200);
+    store.commit(function (db) {
+      db.backup.expiresAt = new Date(Date.now() - 1000).toISOString();
+    });
+    var expired = await request(server, 'POST', '/api/auth/recover', { code: issued.body.code, pin: '1111', name: 'Owner' });
+    assert.equal(expired.status, 400);
+    var again = await request(server, 'POST', '/api/auth/backup', {});
+    sessionCookie = '';
+    var reset = await request(server, 'POST', '/api/auth/recover', { code: again.body.code, pin: '2222', name: 'Owner' });
+    assert.equal(reset.status, 200);
+    var second = await request(server, 'POST', '/api/auth/recover', { code: again.body.code, pin: '3333', name: 'Owner' });
+    assert.equal(second.status, 400);
+    var login = await request(server, 'POST', '/api/auth/login', { name: 'Owner', pin: '2222' });
+    assert.equal(login.status, 200);
+  } finally {
+    await new Promise(function (resolve) { server.close(resolve); });
+  }
+});
+
+test('long invoices span pages, labels print, and a short bank line is a part payment', async function () {
+  var pdf = require('../lib/pdf');
+  var rows = [];
+  for (var i = 0; i < 40; i++) rows.push({ name: 'Line ' + i, hsn: '1006', qty: 1, price: 10, gstPercent: 5, line: 10 });
+  var buf = pdf.render({ shop: {} }, { id: 9, date: '01/01/2022', customer: 'Walk-in', paymentMode: 'cash' }, {
+    rows: rows, subtotal: 400, discount: 0, taxable: 400, tax: 20, cgst: 10, sgst: 10, total: 420
+  });
+  assert.ok(String(buf).indexOf('/Count 2') !== -1);
+
+  reseed();
+  var server = await listen();
+  try {
+    await signIn(server);
+    var labels = await request(server, 'GET', '/api/products/1/labels');
+    assert.equal(labels.status, 200);
+    assert.ok(String(labels.body.raw || labels.body).indexOf('GRN-001') !== -1);
+
+    var purchase = await request(server, 'POST', '/api/purchases', {
+      supplier: 'Part Mill',
+      items: [{ id: 3, qty: 1, cost: 100 }]
+    });
+    var paid = await request(server, 'POST', '/api/supplier-payments', {
+      supplierId: purchase.body.supplierId,
+      amount: 100,
+      mode: 'neft',
+      reference: 'PART1'
+    });
+    assert.equal(paid.status, 201);
+    var imported = await request(server, 'POST', '/api/bank-lines', {
+      csv: 'Date,Narration,Ref,Withdrawal,Deposit,Balance\n02/03/2022,NEFT PART,PART1,40,,9000'
+    });
+    assert.equal(imported.status, 201);
+    var matched = await request(server, 'POST', '/api/bank-lines/match', {});
+    assert.equal(matched.body.matched, 1);
+    var view = await request(server, 'GET', '/api/payables');
+    assert.equal(view.body.payments[0].banked, 40);
+    assert.equal(view.body.payments[0].remaining, 60);
+
+    var shopSaved = await request(server, 'POST', '/api/shop', {
+      name: 'Corner Shop Kirana',
+      address: 'Sadashiv Peth, Pune',
+      phone: '020 0000 0000',
+      stateCode: '27',
+      gstin: '27ABCDE1234F1Z5'
+    });
+    assert.equal(shopSaved.status, 200);
+    var filing = await request(server, 'GET', '/api/reports/gstr1.json');
+    assert.equal(filing.status, 200);
+    assert.ok(Array.isArray(filing.body.hsn.data));
+    assert.equal(filing.body.doc_issue.doc_det[0].doc_num, 1);
+  } finally {
+    await new Promise(function (resolve) { server.close(resolve); });
+  }
+});
+
 test('full ledger export requires ADMIN_KEY from the environment', async function () {
   reseed();
   var server = await listen();

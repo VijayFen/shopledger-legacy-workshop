@@ -465,6 +465,7 @@ function renderInventoryAuditTable() {
       '<td class="r">' + (p.reserved || 0) + '</td>' +
       '<td class="r"><strong>' + sellable + '</strong></td>' +
       '<td>' + health + '</td>' +
+      '<td><a class="btn-link" href="/api/products/' + encodeURIComponent(p.id) + '/labels" target="_blank">Labels</a></td>' +
       '</tr>';
   }
   document.querySelector('#inventory-audit-table tbody').innerHTML = html;

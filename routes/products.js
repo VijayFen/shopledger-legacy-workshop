@@ -160,6 +160,17 @@ router.post('/products/:id/adjust', function (req, res, next) {
   } catch (err) { next(err); }
 });
 
+router.get('/products/:id/labels', function (req, res) {
+  var barcode = require('../lib/barcode');
+  var shop = require('../lib/shop');
+  var db = store.read();
+  var product = inventory.find(db.products, req.params.id);
+  if (!product) return res.status(404).send('Product not found');
+  var copies = Math.max(1, Math.min(40, Number(req.query.copies) || 1));
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(barcode.labelsHtml(product, copies, shop.view(db).name));
+});
+
 router.get('/coupons', function (req, res) {
   res.json(coupons.listActive(store.read().coupons));
 });

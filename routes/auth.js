@@ -18,6 +18,15 @@ router.post('/setup', function (req, res, next) {
   } catch (err) { next(err); }
 });
 
+router.post('/backup', function (req, res, next) {
+  try {
+    var issued = store.commit(function (db) {
+      return auth.issueBackup(db, req);
+    });
+    res.json(issued);
+  } catch (err) { next(err); }
+});
+
 router.post('/recover', function (req, res, next) {
   try {
     var user = store.commit(function (db) {
